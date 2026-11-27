@@ -1,0 +1,6 @@
+-r requirements.txt
+mediapipe==0.10.21
+# These binary releases install on Intel macOS 13.
+jax==0.4.30
+jaxlib==0.4.30
+sentencepiece==0.2.1

@@ -1,0 +1,104 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark">
+  <title>Driver Monitor</title>
+  <link rel="stylesheet" href="/assets/style.css">
+  <script type="module" src="/assets/app.js"></script>
+</head>
+<body>
+  <header class="top">
+    <div class="brand"><span class="mark" aria-hidden="true"><i></i></span><h1>Driver Monitor</h1></div>
+    <span class="local">Local session</span>
+  </header>
+  <main>
+    <form id="session-form" class="card setup">
+      <div class="setup-main">
+        <label>Input source<select id="source"><option value="webcam">Browser webcam</option><option value="rtsp">RTSP camera</option><option value="file">Local video file</option></select></label>
+        <label id="webcam-fields">Camera<select id="camera"><option value="">Default camera</option></select></label>
+        <label id="file-fields" hidden>Video file<input id="file" type="file" accept="video/*"></label>
+        <label id="rtsp-address" hidden>RTSP URL<input id="rtsp-url" type="password" autocomplete="off" spellcheck="false" placeholder="rtsp://CAMERA_IP:554/STREAM_PATH" maxlength="2048"></label>
+        <label>Detection model<select id="backend"><option value="auto">Automatic</option></select></label>
+        <div class="actions"><button type="button" id="test-rtsp" hidden>Test connection</button><button type="submit" class="primary" id="start" disabled>Start monitoring</button><button type="button" id="stop" hidden>Stop</button></div>
+      </div>
+      <div id="rtsp-fields" class="subfields" hidden>
+        <label>Camera name<input id="rtsp-name" value="IP camera" maxlength="64"></label>
+        <label>Transport<select id="transport"></select></label>
+        <label>Preview FPS<input id="preview-fps" type="number" min="1" max="20" value="10"></label>
+        <label>Open timeout (ms)<input id="open-timeout" type="number" min="500" max="15000" value="4500"></label>
+        <label>Read timeout (ms)<input id="read-timeout" type="number" min="500" max="10000" value="3000"></label>
+        <label>Retry delay (s)<input id="retry-s" type="number" min="0.5" max="30" step="0.5" value="2"></label>
+        <label class="check"><input id="reconnect" type="checkbox" checked> Reconnect on loss</label>
+      </div>
+    </form>
+    <div id="notice" role="status" aria-live="polite" hidden></div>
+    <div id="alert-banner" role="alert" hidden></div>
+    <div class="workspace" id="workspace">
+      <section class="card feed" aria-labelledby="feed-title">
+        <div class="panel-head"><div><div class="kicker">SOURCE</div><h2 id="feed-title">Video preview</h2></div><span id="source-state" class="badge">Idle</span></div>
+        <div id="viewport">
+          <video id="video" playsinline muted hidden></video>
+          <canvas id="rtsp-canvas" hidden></canvas>
+          <canvas id="overlay" aria-hidden="true"></canvas>
+          <div id="empty">
+            <div class="reticle" aria-hidden="true"><i></i><b></b><i></i><b></b><span></span></div>
+            <strong id="empty-title">No active feed</strong><span id="empty-detail">Select a source and start monitoring.</span>
+          </div>
+        </div>
+        <dl class="telemetry"><div><dt>Capture</dt><dd id="capture-fps">—</dd></div><div><dt>Analysis</dt><dd id="analysis-fps">—</dd></div><div><dt>Latency</dt><dd id="latency">—</dd></div><div><dt>Frame</dt><dd id="dimensions">—</dd></div></dl>
+      </section>
+      <section class="card signals" aria-labelledby="signals-title">
+        <div class="panel-head"><div><div class="kicker">ANALYSIS</div><h2 id="signals-title">Detection signals</h2></div><span class="badge" id="tracking-state">Unavailable</span></div>
+        <div class="model-line" id="active-model">No active model</div>
+        <div class="signals-scroll" id="signals"></div>
+      </section>
+    </div>
+    <div class="under"><small>Experimental research prototype. Keep your attention on the road.</small><label class="split">Preview width <input id="split" type="range" min="40" max="72" value="65"></label></div>
+
+    <div class="tools">
+      <details class="card">
+        <summary>Session settings</summary>
+        <div class="details-content">
+          <div class="subfields">
+            <label>Resolution / max width<select id="width" form="session-form"><option value="320">320 px</option><option value="640" selected>640 px</option><option value="960">960 px</option><option value="1280">1280 px</option></select></label>
+            <label>Analysis FPS<input id="fps" form="session-form" type="number" min="1" max="15" value="5"></label>
+            <label>JPEG quality<input id="quality" form="session-form" type="number" min="30" max="95" value="78"></label>
+          </div>
+          <div class="checks" id="overlays"><label class="check"><input id="mirror" type="checkbox"> Mirror preview</label><label class="check"><input id="boxes" type="checkbox" checked> Face boxes</label><label class="check"><input id="points" type="checkbox"> Landmarks</label><label class="check"><input id="outlines" type="checkbox" checked> Eye and mouth outlines</label><label class="check"><input id="pose-guide" type="checkbox" checked> Head pose</label></div>
+          <div class="checks" id="features"></div>
+          <p class="help">Source, model, thresholds and analysis changes apply on the next start. Preview overlays and mute update live.</p>
+          <h3>Experimental thresholds</h3>
+          <div id="thresholds" class="subfields"></div>
+          <button id="restore" type="button">Restore defaults</button>
+        </div>
+      </details>
+      <details class="card">
+        <summary>Guided calibration</summary>
+        <div class="details-content">
+          <p id="calibration-info" class="help" role="status">Start a landmark-capable session to collect calibration samples.</p>
+          <div class="actions"><button id="calibrate" disabled>Start calibration</button><button id="sample" hidden>Capture sample</button><button id="cancel-cal" hidden>Cancel</button><button id="save-cal" disabled>Save calibration on this browser</button><button id="forget-cal">Forget saved calibration</button></div>
+        </div>
+      </details>
+      <details class="card">
+        <summary>Alerts and events <span id="log-label" class="badge">Log off</span></summary>
+        <div class="details-content">
+          <div id="alerts-settings" class="checks"></div>
+          <div class="checks"><label class="check"><input id="sound" type="checkbox"> Audible alerts</label><label class="check"><input id="mute" type="checkbox"> Mute</label><label class="check"><input id="logging" type="checkbox"> Keep event log for this page</label></div>
+          <button id="clear-log">Clear log</button>
+          <ul id="event-log" aria-label="Event log"></ul>
+        </div>
+      </details>
+      <details class="card" id="gesture-panel" hidden>
+        <summary>Gesture demonstration</summary>
+        <div class="details-content"><p class="help">A gesture demonstration for research only. It cannot establish identity or liveness.</p>
+          <p id="presence">Face presence unavailable</p>
+          <div class="actions" id="gesture-buttons"><button data-gesture="blink">Prompt blink</button><button data-gesture="turn">Prompt head turn</button><button data-gesture="smile">Prompt smile</button></div>
+          <p id="gesture" role="status">Choose a prompt.</p>
+        </div>
+      </details>
+    </div>
+  </main>
+</body>
+</html>
