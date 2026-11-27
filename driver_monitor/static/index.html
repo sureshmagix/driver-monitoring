@@ -57,6 +57,39 @@
     </div>
     <div class="under"><small>Experimental research prototype. Keep your attention on the road.</small><label class="split">Preview width <input id="split" type="range" min="40" max="72" value="65"></label></div>
 
+    <section class="card events" aria-labelledby="events-title">
+      <div class="panel-head">
+        <h2 id="events-title">Detected events</h2>
+        <div class="actions">
+          <label class="check"><input id="logging" type="checkbox"> Log events</label>
+          <span id="log-label" class="badge" role="status">Logging off</span>
+        </div>
+      </div>
+      <div class="events-body">
+        <dl class="event-stats">
+          <div><dt>Total logged</dt><dd id="event-total">0</dd></div>
+          <div><dt>Alerts</dt><dd id="event-alerts">0</dd></div>
+          <div><dt>Detections</dt><dd id="event-detections">0</dd></div>
+          <div class="event-latest"><dt>Latest event</dt><dd><span id="latest-event">—</span><time id="latest-time" hidden></time></dd></div>
+        </dl>
+        <div class="event-controls">
+          <label class="check">Show <select id="event-filter"><option value="all">All events</option><option value="alert">Alerts</option><option value="detection">Detections</option></select></label>
+          <button id="clear-log" type="button" disabled>Clear log</button>
+        </div>
+        <div class="event-empty" id="event-empty">
+          <strong id="event-empty-title">No events logged</strong>
+          <p id="event-empty-detail">Turn on logging to record events.</p>
+        </div>
+        <div class="event-history" id="event-history" role="region" aria-label="Event history" tabindex="0" hidden>
+          <table aria-label="Logged events">
+            <thead><tr><th scope="col">Event</th><th scope="col">Reading</th><th scope="col">Local time</th></tr></thead>
+            <tbody id="event-log"></tbody>
+          </table>
+        </div>
+        <p class="help">Newest first. This page keeps the latest 200 entries until reload.</p>
+      </div>
+    </section>
+
     <div class="tools">
       <details class="card">
         <summary>Session settings</summary>
@@ -82,12 +115,10 @@
         </div>
       </details>
       <details class="card">
-        <summary>Alerts and events <span id="log-label" class="badge">Log off</span></summary>
+        <summary>Alert settings</summary>
         <div class="details-content">
           <div id="alerts-settings" class="checks"></div>
-          <div class="checks"><label class="check"><input id="sound" type="checkbox"> Audible alerts</label><label class="check"><input id="mute" type="checkbox"> Mute</label><label class="check"><input id="logging" type="checkbox"> Keep event log for this page</label></div>
-          <button id="clear-log">Clear log</button>
-          <ul id="event-log" aria-label="Event log"></ul>
+          <div class="checks"><label class="check"><input id="sound" type="checkbox"> Audible alerts</label><label class="check"><input id="mute" type="checkbox"> Mute</label></div>
         </div>
       </details>
       <details class="card" id="gesture-panel" hidden>

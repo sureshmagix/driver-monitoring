@@ -144,6 +144,7 @@ class Monitor:
         )
         if blink:
             self.blinks.append(now)
+            event_types.append(("blink", blink_duration, "s"))
         while self.blinks and self.blinks[0] <= now - settings.window:
             self.blinks.popleft()
         covered = coverage >= settings.coverage
@@ -211,6 +212,7 @@ class Monitor:
         if run.duration >= settings.yawn_duration and not run.counted:
             self.yawns.append(now)
             run.counted = True
+            event_types.append(("yawn", run.duration, "s"))
         while self.yawns and self.yawns[0] <= now - settings.window:
             self.yawns.popleft()
         readings["mouth_duration"] = reading(

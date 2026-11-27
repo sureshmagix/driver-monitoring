@@ -7,13 +7,13 @@ from driver_monitor.metrics import Monitor, rolling_observation
 from driver_monitor.models import CAPABILITIES, Observation
 
 
-def monitor(**settings):
+def monitor(*, logging=True, **settings):
     config = SessionConfig(
         type="start",
         v=1,
         source="file",
         thresholds=Thresholds(**settings),
-        logging=True,
+        logging=logging,
     )
     return Monitor(config, CAPABILITIES["mediapipe"])
 
@@ -38,12 +38,17 @@ def test_single_sample_blink_and_long_closure():
     result = observe(m, 0.4)
     assert result["readings"]["blinks"]["value"] == 1
     assert result["readings"]["blinks"]["status"] == "Detected"
+    assert [(e["type"], e["value"], e["unit"]) for e in result["events"]] == [
+        ("blink", pytest.approx(0.2), "s")
+    ]
     observe(m, 0.6, eye=0.1)
     observe(m, 0.85, eye=0.1)
     result = observe(m, 1.15, eye=0.1)
     assert result["readings"]["eye_closure"]["value"] == 0.55
     assert result["alerts"] == ["eye_closure"]
-    assert observe(m, 1.4)["readings"]["blinks"]["value"] == 1
+    result = observe(m, 1.4)
+    assert result["readings"]["blinks"]["value"] == 1
+    assert result["events"] == []
 
 
 def test_gap_and_missing_face_do_not_create_a_blink_or_closure():
@@ -83,15 +88,31 @@ def test_rolling_cutoff_clips_old_intervals():
 
 def test_yawn_like_episode_counts_once_and_requires_continuity():
     m = monitor(yawn_duration=0.5, yawn_count=2)
-    for t in (0, 0.5, 1):
-        result = observe(m, t, mouth=0.5)
+    assert observe(m, 0, mouth=0.5)["events"] == []
+    result = observe(m, 0.5, mouth=0.5)
+    assert [(e["type"], e["value"], e["unit"]) for e in result["events"]] == [
+        ("yawn", 0.5, "s")
+    ]
+    result = observe(m, 1, mouth=0.5)
     assert result["readings"]["yawns"]["value"] == 1
+    assert result["events"] == []
     observe(m, 1.4, faces=0)
     assert observe(m, 1.8, mouth=0.5)["readings"]["yawns"]["value"] == 1
     result = observe(m, 2.4, mouth=0.5)
     assert result["readings"]["yawns"]["value"] == 2
     assert result["alerts"] == ["yawns"]
-    assert result["events"][0]["type"] == "yawns"
+    assert [event["type"] for event in result["events"]] == ["yawn", "yawns"]
+
+
+def test_detections_still_work_with_logging_disabled():
+    m = monitor(logging=False, yawn_duration=0.2, yawn_count=1)
+    observe(m, 0)
+    observe(m, 0.2, eye=0.1, mouth=0.5)
+    result = observe(m, 0.4, mouth=0.5)
+    assert result["readings"]["blinks"]["value"] == 1
+    assert result["readings"]["yawns"]["value"] == 1
+    assert result["alerts"] == ["yawns"]
+    assert result["events"] == []
 
 
 def test_pose_alerts_use_signed_pitch_and_cooldown():

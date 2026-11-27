@@ -1,6 +1,7 @@
 import {browserPacket, MAX_JPEG, previewPacket, STALE, VERSION} from './protocol.js';
 import {badge, createSignals, el, groups, overlay, renderSignals} from './view.js';
 import {setupCalibration} from './calibration.js';
+import {setupEventLog} from './event-log.js';
 
 const video = el('video');
 const canvas = document.createElement('canvas');
@@ -18,6 +19,7 @@ const thresholdLabels = {left_eye:'Left eye closure (EAR)', right_eye:'Right eye
   roll:'Roll limit (°)', neutral_yaw:'Neutral yaw (°)', neutral_pitch:'Neutral pitch (°)', neutral_roll:'Neutral roll (°)',
   away_duration:'Head away alert (s)', down_duration:'Head down alert (s)', tracking_lost:'Tracking lost alert (s)', cooldown:'Alert cooldown (s)'};
 const calibration = setupCalibration();
+const eventLog = setupEventLog(alertLabels);
 let options;
 let active = null;
 let audio = null;
@@ -151,6 +153,13 @@ function draw() {
   overlay(s?.result, s?.previewFrame, s?.id, s?.resultAt, s?.settings.source === 'rtsp');
 }
 
+function updateLogMode() {
+  if (!el('logging').checked) eventLog.setMode('off');
+  else if (!active || active.test) eventLog.setMode('ready');
+  else if (!active.settings.logging) eventLog.setMode('restart');
+  else eventLog.setMode(active.ready ? 'recording' : 'ready');
+}
+
 function stop(detail = 'Select a source and start monitoring.', error = false, label = 'Idle') {
   const s = active;
   if (s) {
@@ -174,7 +183,7 @@ function stop(detail = 'Select a source and start monitoring.', error = false, l
   calibration.session(null);
   sourceFields();
   sourceState(label, detail);
-  el('log-label').textContent = el('logging').checked ? 'Log armed' : 'Log off';
+  updateLogMode();
   notice(error || label === 'Test passed' ? detail : '', error);
 }
 
@@ -228,6 +237,7 @@ async function start(test) {
     settings, test, attempts:0, previewFrame:0, highestPreview:0, previewSeed:0, sequence:0,
     busy:null, lastSample:0, lastMedia:null, resultAt:0, result:null, ready:false, id:null, captureFps:null, epoch:0
   };
+  updateLogMode();
   sourceFields();
   sourceState('Connecting', settings.rtsp ? settings.rtsp.name + ' · opening RTSP' : 'Waiting for the browser source');
   notice('');
@@ -277,7 +287,7 @@ function connect(s) {
         const key = {blink:'eyes', turn:'pose', smile:'smile'}[button.dataset.gesture];
         button.disabled = !message.capabilities.includes(key) || !s.settings.features[key === 'smile' ? 'mouth' : key];
       }
-      el('log-label').textContent = s.settings.logging ? 'Log on' : 'Log off';
+      updateLogMode();
     } else if (message.type === 'status') {
       if (message.state === 'tested') { stop(message.detail, false, 'Test passed'); return; }
       if (message.state === 'disconnected') { stop(message.detail, true, 'Disconnected'); return; }
@@ -311,6 +321,7 @@ function connect(s) {
   socket.onclose = () => {
     if (active !== s || s.socket !== socket) return;
     s.ready = s.streaming = false;
+    updateLogMode();
     s.busy = null;
     s.deadline = 0;
     clearReadings(s, usesRtsp);
@@ -430,14 +441,7 @@ function handleEvents(message) {
     oscillator.start();
     oscillator.stop(audio.currentTime + 0.2);
   }
-  if (el('logging').checked) for (const event of message.events) {
-    const li = document.createElement('li');
-    const label = alertLabels[event.type] || event.type.replaceAll('_',' ');
-    li.textContent = new Date(event.at).toLocaleString() + ' · ' + label + ' · ' + event.value + ' ' + event.unit;
-    const log = el('event-log');
-    log.prepend(li);
-    while (log.children.length > 200) log.lastChild.remove();
-  }
+  if (el('logging').checked) eventLog.append(message.events);
   if (active?.settings.features.gestures) {
     const face = message.readings.face.value;
     const previous = active.lastPresence;
@@ -461,11 +465,8 @@ el('source').onchange = () => {
   sourceFields();
   notice(el('source').value === 'rtsp' && !options?.rtsp.available ? 'This OpenCV build has no supported RTSP backend.' : '');
 };
-el('clear-log').onclick = () => el('event-log').replaceChildren();
 el('sound').onchange = () => { if (el('sound').checked) audio ? void audio.resume().catch(() => {}) : prepareAudio(); };
-el('logging').onchange = () => {
-  el('log-label').textContent = el('logging').checked ? (active?.settings.logging ? 'Log on' : 'Log armed') : 'Log off';
-};
+el('logging').onchange = updateLogMode;
 el('split').oninput = () => el('workspace').style.setProperty('--left', el('split').value + '%');
 el('overlays').onchange = () => {
   el('viewport').classList.toggle('mirrored', el('mirror').checked);
